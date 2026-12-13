@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video dengan Subtitle Indonesia</title>
+<style>
+  body { margin: 0; font-family: Arial, sans-serif; background: #111; color: #eee; text-align: center; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 16px; }
+  .video { position: relative; width: 100%; padding-top: 56.25%; }
+  .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  p { font-size: 14px; color: #bbb; }
+  a { color: #8ab4f8; }
+  button { background: #2b6cb0; color: #fff; border: 0; border-radius: 6px; padding: 10px 16px; font-size: 15px; margin: 8px 0; }
+  #status { font-size: 12px; color: #888; min-height: 16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="video"><div id="player"></div></div>
+  <button id="btn" type="button">Aktifkan subtitle Indonesia</button>
+  <div id="status"></div>
+  <p>Jika subtitle tidak muncul: ketuk ikon CC, lalu ⚙️ → Subtitel/CC → Indonesia.</p>
+  <p><a href="https://www.youtube.com/watch?v=sYW-bhPq-OA" target="_blank" rel="noopener">Buka di YouTube</a></p>
+</div>
+
+<script>
+  var player, poller, attempts = 0;
+  var statusEl = document.getElementById('status');
+
+  function applyIndonesian() {
+    var list = [];
+    try {
+      player.loadModule('captions');
+      list = player.getOption('captions', 'tracklist') || [];
+    } catch (e) {}
+
+    var found = null;
+    for (var i = 0; i < list.length; i++) {
+      var code = (list[i].languageCode || '').toLowerCase();
+      if (code === 'id' || code.indexOf('id-') === 0) { found = list[i]; break; }
+    }
+
+    if (found) {
+      try { player.setOption('captions', 'track', found); } catch (e) {}
+      statusEl.textContent = 'Subtitle Indonesia aktif.';
+      return true;
+    }
+    if (list.length) {
+      // Tidak ada trek Indonesia, coba terjemahan otomatis
+      try { player.setOption('captions', 'track', { translationLanguage: 'id' }); } catch (e) {}
+      statusEl.textContent = 'Trek tersedia: ' + list.map(function (t) { return t.languageCode + (t.kind ? ' (' + t.kind + ')' : ''); }).join(', ');
+      return true;
+    }
+    return false;
+  }
+
+  function startPolling() {
+    clearInterval(poller);
+    attempts = 0;
+    poller = setInterval(function () {
+      attempts++;
+      if (applyIndonesian() || attempts > 25) clearInterval(poller);
+    }, 600);
+  }
+
+  function onYouTubeIframeAPIReady() {
+    player = new YT.Player('player', {
+      videoId: 'sYW-bhPq-OA',
+      width: '100%',
+      height: '100%',
+      playerVars: { cc_load_policy: 1, cc_lang_pref: 'id', hl: 'id', rel: 0, playsinline: 1 },
+      events: {
+        onStateChange: function (e) {
+          if (e.data === YT.PlayerState.PLAYING) startPolling();
+        }
+      }
+    });
+  }
+
+  document.getElementById('btn').addEventListener('click', function () {
+    statusEl.textContent = 'Memuat subtitle... (putar videonya dulu jika belum)';
+    startPolling();
+  });
+
+  var tag = document.createElement('script');
+  tag.src = 'https://www.youtube.com/iframe_api';
+  document.head.appendChild(tag);
+</script>
+</body>
+</html>
